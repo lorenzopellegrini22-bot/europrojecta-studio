@@ -54,6 +54,7 @@ FINALITA = {
     "ristori": ["Sostegno liquidità"],
 }
 _SPORTELLO = re.compile(r"esaurimento (delle )?risorse", re.IGNORECASE)
+_VISUALIZZAZIONI = re.compile(r"Visualizzazioni:\s*[\d.]+\s*")
 
 
 def elenco(testo_html: str) -> tuple[list[str], int]:
@@ -101,7 +102,10 @@ def dettagli_pagina(testo_html: str) -> dict[str, Any]:
         elif riga.startswith("Chiusura") and out["chiusura"] is None:
             out["chiusura"] = seguito
     main = s.find("main") or s
-    out["testo"] = comune.testo_da_html(str(main))[: comune.MAX_CARATTERI_DESCRIZIONE]
+    testo = comune.testo_da_html(str(main))
+    # il contatore delle visite cambia ogni giorno: il bando risultava «modificato» ogni notte
+    testo = _VISUALIZZAZIONI.sub("", testo)
+    out["testo"] = testo[: comune.MAX_CARATTERI_DESCRIZIONE]
     out["documenti_pdf"] = comune.pdf_nella_pagina(str(main), BASE)
     return out
 

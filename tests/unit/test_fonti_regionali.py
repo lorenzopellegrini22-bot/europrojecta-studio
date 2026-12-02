@@ -177,3 +177,13 @@ def test_pacchetto_non_valido(tmp_path):
     p.write_text(json.dumps([1, 2]), encoding="utf-8")
     with pytest.raises(ErroreFormato):
         toscana.FONTE.interpreta(p)
+
+
+def test_toscana_il_contatore_delle_visite_non_cambia_il_bando():
+    """Il contatore «Visualizzazioni» cambia ogni giorno: il bando risultava modificato ogni
+    notte (10 modificati su 10 nelle raccolte di fine novembre 2026)."""
+    pagina = "<html><main><h1>Bando</h1><p>Ultima modifica: 28.09.2026</p><p>{}</p></main></html>"
+    oggi = toscana.dettagli_pagina(pagina.format("Visualizzazioni: 9.057"))
+    domani = toscana.dettagli_pagina(pagina.format("Visualizzazioni:\n9.073"))
+    assert oggi["testo"] == domani["testo"]
+    assert "Visualizzazioni" not in oggi["testo"] and "Ultima modifica" in oggi["testo"]
