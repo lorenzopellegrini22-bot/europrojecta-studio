@@ -206,6 +206,13 @@ def _valori(form: dict[str, Any]) -> dict[str, Any]:
         ambiti = form.get("ambiti_ricerca") or []
         ambiti = [ambiti] if isinstance(ambiti, str) else ambiti
         v["ambiti_ricerca"] = [a for a in AMBITI_RICERCA if a in ambiti]
+    if form.get("temi_presenti"):
+        from app.opportunita.temi import TEMI
+
+        temi = form.get("temi_interesse") or []
+        temi = [temi] if isinstance(temi, str) else temi
+        v["temi_interesse"] = [t for t in TEMI if t in temi]
+        v["solo_temi"] = form.get("solo_temi") == "1" and bool(v["temi_interesse"])
     # codici più precisi delle divisioni (es. 79710000 vigilanza dentro la 79)
     from app.utils.cpv import codici_precisi
 
@@ -319,6 +326,13 @@ def _applica_sedi_operative(azienda: Azienda, nuove: list[dict[str, Any]]) -> bo
     return cambiate
 
 
+def temi_per_modulo() -> list[tuple[str, str, str]]:
+    """(codice, etichetta, per chi) di tutti i temi; il modulo mostra quelli del tipo scelto."""
+    from app.opportunita.temi import TEMI
+
+    return [(c, t[0], t[1]) for c, t in TEMI.items()]
+
+
 def _valori_da_azienda(a: Azienda) -> dict[str, Any]:
     sede = a.sede_legale
     v: dict[str, Any] = {c: getattr(a, c) for c in CAMPI_AZIENDA + CAMPI_NUMERICI + CAMPI_PROFILO}
@@ -331,6 +345,8 @@ def _valori_da_azienda(a: Azienda) -> dict[str, Any]:
     )
     v["regioni_interesse"] = a.regioni_interesse or []
     v["ambiti_ricerca"] = sorted(a.ambiti)
+    v["temi_interesse"] = a.temi_interesse or []
+    v["solo_temi"] = a.solo_temi
     v["cpv_interesse"] = a.cpv_interesse or []
     v["cpv_precisi"] = " ".join(c for c in a.cpv_interesse or [] if len(c) > 2)
     v["sedi_operative_testo"] = _testo_sedi_operative(a)
@@ -388,6 +404,7 @@ def _form(
             "tag_esistenti": list(db.scalars(select(Tag.nome).order_by(Tag.nome))),
             "registro_disponibile": integrazioni.utilizzabile(db, "registro_imprese"),
             "classifiche": list(CLASSIFICHE_SOA),
+            "temi": temi_per_modulo(),
             "divisioni_cpv": DIVISIONI_CPV,
             "segnalatori": list(
                 db.scalars(select(Segnalatore).where(Segnalatore.attivo).order_by(Segnalatore.nome))
@@ -422,6 +439,9 @@ def _applica(azienda: Azienda, v: dict[str, Any]) -> dict[str, Any]:
     }
     if "ambiti_ricerca" in v:
         profilo["ambiti_ricerca"] = v["ambiti_ricerca"]
+    if "temi_interesse" in v:
+        profilo["temi_interesse"] = v["temi_interesse"] or None
+        profilo["solo_temi"] = bool(v.get("solo_temi"))
     for campo, valore in profilo.items():
         if getattr(azienda, campo) != valore:
             setattr(azienda, campo, valore)

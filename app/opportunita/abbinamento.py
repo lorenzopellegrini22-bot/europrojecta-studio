@@ -381,12 +381,40 @@ def valuta_bando_con_motivo(
     return esito, None
 
 
+def _temi(a: Azienda, b: Bando, e: Esito) -> None:
+    """Temi di interesse scelti per il cliente (app/opportunita/temi.py)."""
+    from app.opportunita.temi import etichetta, temi_del_bando
+
+    scelti = set(getattr(a, "temi_interesse", None) or [])
+    if not scelti:
+        return
+    nel_titolo, nel_testo = temi_del_bando(b)
+    if trovati := sorted(scelti & nel_titolo):
+        e.soddisfatti.append("Tema di interesse: " + ", ".join(map(etichetta, trovati)))
+        e.punteggio += 10
+    elif trovati := sorted(scelti & nel_testo):
+        # nessun punto: il bando non si esclude, ma il tema va verificato
+        e.da_verificare.append(
+            "Forse sul tema " + ", ".join(map(etichetta, trovati)) + ": lo dice solo il testo"
+        )
+    elif getattr(a, "solo_temi", False):
+        raise Escluso(
+            "Non riguarda i temi scelti per il cliente ("
+            + ", ".join(sorted(map(etichetta, scelti)))
+            + ")"
+        )
+    else:
+        e.da_verificare.append("Non riguarda i temi di interesse del cliente")
+        e.punteggio -= 10
+
+
 def _valuta(a: Azienda, b: Bando, ctx: Contesto) -> Esito:
     req = b.requisiti
     ambiti = getattr(a, "ambiti", None)
     if ambiti is not None and (ambito := ambito_bando(b)) not in ambiti:
         raise Escluso(f"Ricerca dei bandi {AMBITI_NOMI[ambito]} non attiva per il cliente")
     e = Esito(punteggio=50)
+    _temi(a, b, e)
     if req is None:
         e.da_verificare.append("Requisiti del bando non ancora disponibili")
         e.punteggio -= 10
@@ -691,11 +719,15 @@ def _beneficiari_ente(a: Azienda, b: Bando, req: Any, e: Esito) -> None:
     elif TITOLO_IMPRESE.search(titolo):
         e.da_verificare.append("Beneficiari non indicati: dal titolo sembra per le imprese")
         e.punteggio -= 30
+        e.tetto = PUNTEGGIO_MINIMO - 5
     else:
         # Prova sui comuni di Viterbo (23/11/2026): senza beneficiari e senza enti nel titolo
-        # passavano viaggi di istruzione, adozioni e autoimpiego della Regione Lazio
+        # passavano viaggi di istruzione, adozioni e autoimpiego della Regione Lazio.
+        # Tetto: il bonus dei temi di interesse non deve riportarli sopra la soglia
+        # (Voucher digitalizzazione PMI alla Provincia di Viterbo, test del 02/12/2026)
         e.da_verificare.append("Beneficiari non indicati: il titolo non parla di enti")
         e.punteggio -= 25
+        e.tetto = PUNTEGGIO_MINIMO - 5
     # Popolazione: «piccoli comuni», «comuni fino a 5.000 abitanti». È un requisito certo solo
     # nel titolo: nel testo spesso cambia solo la percentuale di contributo (parcheggi urbani
     # nei Comuni del Lazio: 100% fino a 5.000 abitanti, 90% per gli altri; prova 23/11/2026)
@@ -1171,7 +1203,10 @@ def _altri_filtri(a: Azienda, req: Any, b: Bando, e: Esito, ctx: Contesto) -> Es
 def _titolo_enti_ue(b: Any) -> bool:
     from app.sources.ue import _ENTI
 
-    return bool(_ENTI.search(b.titolo or ""))
+    # «local communities» sono le comunità, non gli enti: un bando Horizon sulla pesca
+    # «for prosperous local communities» prendeva il bonus (Provincia di Viterbo, 02/12/2026)
+    titolo = re.sub(r"local communities", "", b.titolo or "", flags=re.I)
+    return bool(_ENTI.search(titolo))
 
 
 def _europeo(a: Azienda, b: Any, e: Esito) -> None:

@@ -106,6 +106,18 @@
       <label class="casella"><input type="checkbox" name="ambiti_ricerca" value="{{ codice }}" {% if codice in ambiti %}checked{% endif %}> {{ etichetta }} <small>({{ nota }})</small></label>
       {% endfor %}
     </fieldset>
+    <fieldset class="temi-interesse">
+      <legend>Temi di interesse <small>(facoltativo)</small></legend>
+      <input type="hidden" name="temi_presenti" value="1">
+      <small>Scegli i temi che interessano il cliente: i bandi su questi temi salgono in cima. Con «solo questi temi» gli altri non vengono proposti (es. solo edilizia scolastica).</small>
+      {% set scelti = v.get("temi_interesse") or [] %}
+      <div class="griglia-caselle">
+        {% for codice, etichetta, per in temi %}
+        <label class="casella" data-tema-per="{{ per }}"><input type="checkbox" name="temi_interesse" value="{{ codice }}" {% if codice in scelti %}checked{% endif %}> {{ etichetta }}</label>
+        {% endfor %}
+      </div>
+      <label class="casella"><input type="checkbox" name="solo_temi" value="1" {% if v.get("solo_temi") %}checked{% endif %}> <strong>Solo questi temi</strong>: non proporre bandi su altri argomenti</label>
+    </fieldset>
     <div data-solo-impresa>
     <label>Attestazione SOA <small>(una categoria per riga con la classifica, es. «OG6 III», «OS22 II»; vuoto se non ne ha)</small>
       <textarea name="soa_testo" rows="3" placeholder="OG1 II&#10;OG6 III-bis" {% if errori.get("soa_testo") %}aria-invalid="true"{% endif %}>{{ v.get("soa_testo") or "" }}</textarea>

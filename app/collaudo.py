@@ -76,6 +76,8 @@ def azienda_di_prova(d: dict[str, Any]) -> tuple[Azienda, list[Any]]:
         tipo_soggetto=d.get("tipo_soggetto", "impresa"),
         abitanti=d.get("abitanti"),
         ambiti_ricerca=d.get("ambiti_ricerca"),
+        temi_interesse=d.get("temi_interesse"),
+        solo_temi=bool(d.get("solo_temi")),
         forma_giuridica=d.get("forma_giuridica"),
         dimensione_manuale=d.get("dimensione"),
         dipendenti=d.get("dipendenti"),

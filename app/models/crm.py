@@ -109,6 +109,10 @@ class Azienda(ConTimestamp, Base):
     cpv_interesse: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # Ambiti di ricerca scelti (AMBITI_RICERCA); None = predefiniti, [] = nessuno
     ambiti_ricerca: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # Temi di interesse (app/opportunita/temi.py): «solo bandi per l'edilizia scolastica»
+    temi_interesse: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # True: i bandi che non toccano nessun tema si escludono; False: scendono di punteggio
+    solo_temi: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     sedi: Mapped[list["Sede"]] = relationship(
         back_populates="azienda", cascade="all, delete-orphan", order_by="Sede.id"

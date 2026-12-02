@@ -146,3 +146,27 @@ def test_dove_cercare_per_cliente(client, crea_utente, accedi, db):
     db.expire_all()
     a = db.get(Azienda, a.id)
     assert a.ambiti_ricerca == ["ue", "nazionali"] and a.ambiti == {"ue", "nazionali"}
+
+
+def test_temi_di_interesse_nel_modulo(client, crea_utente, accedi, db):
+    accedi(crea_utente())
+    modulo = client.get("/clienti/nuovo").text
+    assert 'name="temi_interesse" value="edilizia_scolastica"' in modulo
+    token = csrf(client, "/clienti/nuovo")
+    nome = f"Provincia di Viterbo {uuid.uuid4().hex[:4]}"
+    dati = {"csrf_token": token, "ragione_sociale": nome, "tipo_soggetto": "ente_pubblico",
+            "temi_presenti": "1", "temi_interesse": ["edilizia_scolastica", "strade_mobilita"],
+            "solo_temi": "1"}  # fmt: skip
+    assert client.post("/clienti/nuovo", data=dati).status_code == 303
+    a = db.scalar(select(Azienda).where(Azienda.ragione_sociale == nome))
+    assert a.temi_interesse == ["edilizia_scolastica", "strade_mobilita"] and a.solo_temi
+    scheda = client.get(f"/clienti/{a.id}").text
+    assert "Edilizia scolastica e asili" in scheda and "solo questi" in scheda
+    # «solo questi temi» senza temi non ha senso: si spegne
+    token = csrf(client, f"/clienti/{a.id}/modifica")
+    dati = {"csrf_token": token, "ragione_sociale": nome, "tipo_soggetto": "ente_pubblico",
+            "temi_presenti": "1", "solo_temi": "1"}  # fmt: skip
+    assert client.post(f"/clienti/{a.id}/modifica", data=dati).status_code == 303
+    db.expire_all()
+    a = db.get(Azienda, a.id)
+    assert a.temi_interesse is None and not a.solo_temi

@@ -35,6 +35,7 @@
       {% if azienda.data_costituzione %}<dt>Costituita il</dt><dd>{{ azienda.data_costituzione | data }}</dd>{% endif %}
       {% if azienda.totale_attivo is not none %}<dt>Totale di bilancio</dt><dd>{{ azienda.totale_attivo | euro }}</dd>{% endif %}
       {% if azienda.tag %}<dt>Tag</dt><dd>{% for t in azienda.tag %}<a href="/clienti?tag={{ t.nome | urlencode }}" class="etichetta">{{ t.nome }}</a> {% endfor %}</dd>{% endif %}
+      {% if azienda.temi_interesse %}<dt>Temi di interesse</dt><dd>{{ azienda.temi_interesse | map("etichetta_tema") | join(", ") }}{% if azienda.solo_temi %} <small class="etichetta">solo questi</small>{% endif %}</dd>{% endif %}
       <dt>Aggiornamenti</dt><dd>{{ {"nessuno": "Nessun aggiornamento periodico", "settimanale": "Ogni settimana", "mensile": "Ogni mese"}[azienda.frequenza_aggiornamenti] }}</dd>
       <dt>Email</dt><dd>{% if azienda.email %}<a href="mailto:{{ azienda.email }}">{{ azienda.email }}</a>{% else %}—{% endif %}</dd>
       <dt>PEC</dt><dd>{{ azienda.pec or "—" }}</dd>

@@ -137,6 +137,15 @@ def _senza_dimensione(titolo: str | None) -> str:
 templates.env.filters["senza_dimensione"] = _senza_dimensione
 
 
+def _etichetta_tema(codice: str) -> str:
+    from app.opportunita.temi import etichetta
+
+    return etichetta(codice)
+
+
+templates.env.filters["etichetta_tema"] = _etichetta_tema
+
+
 def render(
     request: Request, nome: str, contesto: dict[str, Any] | None = None, status_code: int = 200
 ) -> HTMLResponse:

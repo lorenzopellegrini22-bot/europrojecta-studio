@@ -161,6 +161,12 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     const ente = scelta.value === "ente_pubblico";
     form.querySelectorAll("[data-solo-ente]").forEach((el) => { el.hidden = !ente; });
     form.querySelectorAll("[data-solo-impresa]").forEach((el) => { el.hidden = ente; });
+    // temi di interesse: quelli del tipo di cliente più quelli per tutti (i già scelti restano)
+    form.querySelectorAll("[data-tema-per]").forEach((el) => {
+      const per = el.dataset.temaPer;
+      const scelto = el.querySelector("input").checked;
+      el.hidden = !scelto && per !== "tutti" && per !== (ente ? "enti" : "imprese");
+    });
   };
   let toccato = Boolean(form.querySelector("input[name=azienda_id]"));
   // ambiti predefiniti del tipo di cliente, finché non si toccano le caselle «Dove cercare»
