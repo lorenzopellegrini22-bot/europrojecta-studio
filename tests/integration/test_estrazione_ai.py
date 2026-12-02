@@ -22,7 +22,7 @@ DESCRIZIONE = (
     "Possono partecipare le micro, piccole e medie imprese con sede in Toscana. Il contributo "
     "a fondo perduto è pari al 50% delle spese ammissibili per l'acquisto di software e "
     "servizi cloud, fino a un massimo di euro 20.000. Gli aiuti sono concessi in regime "
-    "«de minimis». Le domande si presentano a sportello dal 1° dicembre 2026 al 31 gennaio 2027."
+    "«de minimis». Le domande si presentano a sportello dal 1° dicembre 2036 al 31 gennaio 2037."
 )
 
 
@@ -55,8 +55,8 @@ RISPOSTA = {
     "dotazione": _c(None),
     "regime": _c("de_minimis", "concessi in regime «de minimis»"),
     "modalita": _c("sportello", "Le domande si presentano a sportello"),
-    "data_apertura": _c("2026-12-01", "dal 1° dicembre 2026"),
-    "data_chiusura": _c("2027-01-31", "al 31 gennaio 2027"),
+    "data_apertura": _c("2036-12-01", "dal 1° dicembre 2036"),
+    "data_chiusura": _c("2037-01-31", "al 31 gennaio 2037"),
     "altri_requisiti": _c(None),
     "sintesi": _c("Contributo a fondo perduto del 50% per software e cloud delle PMI toscane."),
 }
@@ -153,7 +153,7 @@ def test_estrazione_completa(client, crea_utente, accedi, db, ai_pronta):
     assert req.regioni == ["Toscana"] and req.provenienza["regioni"] == "fonte"
     assert req.sintesi.startswith("Contributo a fondo perduto")
     # date dal testo: il bando passa da "aperto dichiarato" a "in arrivo"
-    assert b.data_apertura == date(2026, 12, 1) and b.data_chiusura == date(2027, 1, 31)
+    assert b.data_apertura == date(2036, 12, 1) and b.data_chiusura == date(2037, 1, 31)
     assert b.stato == "in_arrivo"
     assert "date" not in (req.da_verificare or [])
     # costo: 2000 × 2 €/M + 500 × 8 €/M = 0,008 €

@@ -58,11 +58,14 @@ PROGRAMMI = {
 # Programmi di sola ricerca o difesa: non per imprese comuni né per enti locali
 SOLO_RICERCA = ("ERC", "EURATOM", "EDF", "EUBA")
 _SOLO_RICERCA_TITOLO = re.compile(
-    r"\b(doctoral networks?|postdoctoral|msca|erasmus mundus|fellowships?|erc)\b", re.I
+    r"\b(doctoral networks?|postdoctoral|msca|erasmus mundus|fellowships?|erc|higher education)\b",
+    re.I,
 )
+# «Neighbourhood East/South» è la politica di vicinato dell'UE, non un quartiere: il bando
+# Erasmus per le università di quei Paesi arrivava alla Provincia di Viterbo (02/12/2026)
 _ENTI = re.compile(
     r"\b(cities|city|municipalit\w*|towns?|local (and regional )?authorit\w*|regional "
-    r"authorit\w*|public authorit\w*|public administrations?|neighbourhoods?|"
+    r"authorit\w*|public authorit\w*|public administrations?|neighbourhoods?(?! (east|south))|"
     r"local communities|remembrance|citizens'? engagement|town[- ]twinning)\b",
     re.I,
 )

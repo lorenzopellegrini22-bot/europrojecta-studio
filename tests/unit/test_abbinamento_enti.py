@@ -261,3 +261,31 @@ def test_collaudo_vignanello():
     vetta = _bando("Energia in Vetta", ["Ente Pubblico", "Impresa"], None, "Misura rivolta ai "
                    "gestori degli impianti di risalita e delle piste da sci.")  # fmt: skip
     assert valuta_bando(vignanello, vetta).punteggio < PUNTEGGIO_MINIMO
+
+
+def test_provincia_e_bandi_europei_per_citta():
+    """Provincia di Viterbo (02/12/2026): i bandi europei su città e quartieri sono dei
+    comuni; «Neighbourhood East» è la politica di vicinato, non un quartiere."""
+    from app.opportunita.abbinamento import e_comune
+    from app.sources import ue
+
+    provincia = _comune("Viterbo", 300000)
+    provincia.ragione_sociale, provincia.forma_giuridica = "Provincia di Viterbo", None
+    comune = _comune("Viterbo", 67000)
+    assert e_comune(comune) and not e_comune(provincia)
+
+    def europeo(titolo):
+        b = _bando(titolo, ["Ente Pubblico", "Università/Ente di Ricerca"], None)
+        b.id_esterno, b.raw = "ue-HORIZON-X", {"programma": "HORIZON"}
+        return b
+
+    quartieri = europeo("Intergenerational neighbourhoods and communities")
+    assert valuta_bando(comune, quartieri).punteggio >= PUNTEGGIO_MINIMO
+    es = valuta_bando(provincia, quartieri)
+    assert es.punteggio < PUNTEGGIO_MINIMO
+    assert "Bando per città e quartieri: di solito per i comuni" in es.da_verificare
+    erasmus = europeo("Capacity Building in Higher Education: Neighbourhood East")
+    assert valuta_bando(comune, erasmus).punteggio < PUNTEGGIO_MINIMO
+    assert ue.tipologie("ERASMUS-EDU-2027-CBHE", erasmus.titolo, "") == [
+        "Università/Ente di Ricerca"
+    ]

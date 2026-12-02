@@ -65,7 +65,13 @@ TITOLO_IMPRESE = re.compile(
 
 ALTRI_ENTI = re.compile(
     r"\b(aler|ater|ats|asst|asl|aziende sanitarie|aziende ospedaliere|universita|atenei|"
-    r"camere di commercio|cciaa|istituti scolastici|scuole paritarie|parrocchie|organismi)\b"
+    r"camere di commercio|cciaa|istituti scolastici|scuole paritarie|parrocchie|organismi|"
+    r"higher education)\b"
+)
+# Bandi europei per città, quartieri e paesi: competenza dei comuni, non di province o regioni
+CITTA_UE = re.compile(
+    r"\b(cities|city|towns?|neighbourhoods?(?! (east|south))|municipalit\w*|town[- ]twinning)\b",
+    re.I,
 )
 
 
@@ -138,6 +144,18 @@ def ambito_bando(b: Any) -> str:
 
 def e_ente(a: Any) -> bool:
     return getattr(a, "tipo_soggetto", None) == "ente_pubblico"
+
+
+def e_comune(a: Any) -> bool:
+    """Comune, unione di comuni o Roma Capitale (non provincia, regione, ASL…)."""
+    from app.utils.ricerca import normalizza
+
+    nome = normalizza(getattr(a, "ragione_sociale", None) or "").strip()
+    forma = normalizza(getattr(a, "forma_giuridica", None) or "").strip()
+    return e_ente(a) and (
+        forma in ("comune", "unione di comuni")
+        or re.match(r"(comune|citta|unione|roma capitale)\b", nome) is not None
+    )
 
 
 def completa_sede_ente(a: Azienda, territorio: Any) -> bool:
@@ -643,7 +661,12 @@ def _beneficiari_ente(a: Azienda, b: Bando, req: Any, e: Esito) -> None:
             e.punteggio += 20
         else:
             e.soddisfatti.append("Enti pubblici tra i beneficiari")
-            if e_europeo(b) and _titolo_enti_ue(b):
+            if e_europeo(b) and CITTA_UE.search(b.titolo or "") and not e_comune(a):
+                # Provincia di Viterbo (02/12/2026): 15 bandi Horizon su città e quartieri
+                # arrivavano con 50, ma città e quartieri sono competenza dei comuni
+                e.da_verificare.append("Bando per città e quartieri: di solito per i comuni")
+                e.punteggio -= 10
+            elif e_europeo(b) and _titolo_enti_ue(b):
                 e.soddisfatti.append("Dal titolo: rivolto a città, quartieri o enti locali")
                 e.punteggio += 10
             if len(tip) >= 8:
