@@ -80,6 +80,11 @@ Guida breve per il consulente. Ogni pagina ha anche le sue spiegazioni (le «i»
 - **Dove cercare** (scheda del cliente → Opportunità): caselle «Bandi nazionali», «Bandi
   regionali e locali», «Bandi europei» e «Gare d'appalto». Per le imprese sono attive di
   predefinito nazionali, regionali e gare; per gli enti nazionali, regionali ed europei.
+- **Temi di interesse** (stesso riquadro, facoltativi): edilizia scolastica, strade, dissesto,
+  rigenerazione urbana, digitale, macchinari, export, energia, cultura, sport… (22 temi; il
+  modulo mostra quelli adatti al tipo di cliente). I bandi con il tema nel titolo salgono di 10
+  punti; con **«Solo questi temi»** gli altri non vengono proposti. Se un tema non dà risultati
+  può voler dire che oggi nelle fonti non ci sono bandi aperti su quel tema.
 - **Bandi europei** (portale Funding & Tenders della Commissione): testi in inglese, di solito
   in partenariato con enti di altri Paesi. A un'impresa arrivano solo se un suo progetto
   d'investimento corrisponde al bando (Horizon Europe solo con un progetto di ricerca e
