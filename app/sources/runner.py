@@ -257,7 +257,10 @@ def esegui_raccolta(
         run.record_letti = len(records)
         precedente = fonte.ultimo_conteggio
         soglia = getattr(impl, "soglia_sanita", SOGLIA_SANITA)
-        if precedente and (not records or len(records) < soglia * precedente):
+        vuoto_ammesso = getattr(impl, "vuoto_ammesso", False)
+        if precedente and (
+            (not records and not vuoto_ammesso) or len(records) < soglia * precedente
+        ):
             run.esito = "fermato_sanita"
             run.messaggio = (
                 f"Il file contiene {len(records)} record contro {precedente} della versione "

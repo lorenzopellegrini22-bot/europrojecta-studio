@@ -85,6 +85,10 @@ Guida breve per il consulente. Ogni pagina ha anche le sue spiegazioni (le «i»
   modulo mostra quelli adatti al tipo di cliente). I bandi con il tema nel titolo salgono di 10
   punti; con **«Solo questi temi»** gli altri non vengono proposti. Se un tema non dà risultati
   può voler dire che oggi nelle fonti non ci sono bandi aperti su quel tema.
+- **Bandi per gli enti locali**: oltre a Lazio Europa e ai bandi europei, l'app legge ogni
+  notte i comunicati della Finanza locale del Ministero dell'Interno (domande di contributo dei
+  comuni, es. progettazione e messa in sicurezza) e gli avvisi del Dipartimento per lo Sport.
+  La scadenza è letta nel testo: controllala sempre sul decreto o sull'avviso.
 - **Bandi europei** (portale Funding & Tenders della Commissione): testi in inglese, di solito
   in partenariato con enti di altri Paesi. A un'impresa arrivano solo se un suo progetto
   d'investimento corrisponde al bando (Horizon Europe solo con un progetto di ricerca e
