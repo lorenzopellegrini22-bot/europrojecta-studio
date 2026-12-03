@@ -13,8 +13,9 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -230,6 +231,128 @@ def _dal_form(form: dict[str, Any]) -> dict[str, Any]:
 @router.get("/bandi/nuovo")
 def nuovo(request: Request, db: Db, _: Autenticato) -> Response:
     return _modulo(request, db, _valori_modulo(None), None, [])
+
+
+# --- Bando dal PDF -------------------------------------------------------------------------
+# Per i siti che bloccano i programmi (Regione Marche, Italia Domani, Ministero dell'Ambiente):
+# il consulente scarica il PDF con il suo browser e lo carica qui. Titolo e date si leggono
+# subito dal testo; l'AI completa requisiti, ente e date mancanti in un paio di minuti.
+
+_PAROLE_TITOLO = re.compile(
+    r"\b(avviso|bando|decreto|contribut|finanziament|agevolazion|incentiv|fondo|misura)", re.I
+)
+_RIGA_DI_SERVIZIO = re.compile(r"^(pag(ina)?\.?\s*\d|allegato\s*\w?$|\d+$|prot\.?|www\.)", re.I)
+MAX_DESCRIZIONE_PDF = 3000
+
+
+def titolo_dal_pdf(testo_pdf: str, nome_file: str) -> str:
+    """La prima riga significativa (avviso, bando, decreto…) con la riga che la continua;
+    altrimenti il nome del file. Il consulente la corregge se serve."""
+    righe = [r.strip() for r in testo_pdf.splitlines()[:80]]
+    righe = [r for r in righe if r and not _RIGA_DI_SERVIZIO.match(r)]
+    for i, riga in enumerate(righe):
+        if 12 <= len(riga) <= 250 and _PAROLE_TITOLO.search(riga):
+            titolo = riga
+            seguito = righe[i + 1] if i + 1 < len(righe) else ""
+            # titolo su due righe: la seconda continua la prima (minuscola, o prima riga lunga)
+            continua = (
+                seguito
+                and not riga.endswith((".", ":", ";"))
+                and not re.match(r"(art\.?|articolo|premessa)\b", seguito, re.I)
+                and len(riga) + len(seguito) <= 250
+                and (seguito[:1].islower() or len(riga) >= 50)
+            )
+            if continua:
+                titolo = f"{riga} {seguito}"
+            return re.sub(r"\s+", " ", titolo)[:300]
+    nome = re.sub(r"\.pdf$", "", nome_file, flags=re.I)
+    return re.sub(r"[_\-\s]+", " ", nome).strip()[:300] or "Bando dal PDF"
+
+
+def descrizione_dal_pdf(testo_pdf: str) -> str:
+    testo = re.sub(r"[ \t]+", " ", testo_pdf)
+    testo = re.sub(r"\n{2,}", "\n", testo).strip()
+    if len(testo) <= MAX_DESCRIZIONE_PDF:
+        return testo
+    taglio = testo.rfind(" ", 0, MAX_DESCRIZIONE_PDF)
+    return testo[: taglio if taglio > 0 else MAX_DESCRIZIONE_PDF] + "…"
+
+
+@router.post("/bandi/nuovo/da-pdf", dependencies=CSRF)
+def crea_da_pdf(
+    background: BackgroundTasks,
+    db: Db,
+    utente: Autenticato,
+    form: Form,
+    file: Annotated[UploadFile, File()],
+) -> Response:
+    from app.documenti import servizio as documenti
+    from app.extraction.servizio import estrai_subito
+    from app.sources.ministeri.scadenze import termini_domande
+
+    nome = (file.filename or "bando.pdf").replace("\\", "/").rsplit("/", 1)[-1]
+    dati = file.file.read(documenti.MAX_MB * 1024 * 1024 + 1)
+    link = testo(form, "link_ufficiale")
+    if link and not link.startswith(("https://", "http://")):
+        link = None
+    if len(dati) > documenti.MAX_MB * 1024 * 1024 or not dati[:1024].lstrip().startswith(b"%PDF"):
+        msg = f"Il file non è un PDF (o supera {documenti.MAX_MB} MB)."
+        return RedirectResponse(f"/bandi/nuovo?esito=errore&msg={quote(msg)}", 303)
+    try:
+        letto = documenti.testo_pdf(dati, db)
+    except documenti.ErroreDocumento as e:
+        return RedirectResponse(f"/bandi/nuovo?esito=errore&msg={quote(str(e))}", 303)
+    testo_pdf, _pagine = letto
+    apertura, chiusura = termini_domande(testo_pdf)
+    campi = {
+        "titolo": titolo_dal_pdf(testo_pdf, nome),
+        "ente": testo(form, "ente"),
+        "descrizione": descrizione_dal_pdf(testo_pdf) or None,
+        "link_ufficiale": link,
+        "link_domande": None,
+        "data_apertura": apertura,
+        "data_chiusura": chiusura,
+        "note_apertura_chiusura": None,
+        "stato_fonte": None,
+    }
+    # territorio, destinatari e importi li legge l'AI dal testo completo del PDF
+    requisiti = RequisitiFonte(
+        da_verificare=["territorio", "dimensioni", "tipologie_soggetto", "importi", "date"]
+    )
+    fonte = fonte_manuale(db)
+    b = Bando(
+        fonte_id=fonte.id,
+        id_esterno=f"manuale-{uuid.uuid4().hex[:16]}",
+        visto_la_prima_volta=datetime.now(UTC),
+    )
+    _applica(b, campi, requisiti, date.today())
+    b.raw = {**b.raw, "dal_pdf": nome}
+    db.add(b)
+    db.flush()
+    try:
+        doc = documenti.carica_a_mano(db, b.id, dati, nome, None, letto)
+    except documenti.ErroreDocumento as e:
+        db.rollback()
+        return RedirectResponse(f"/bandi/nuovo?esito=errore&msg={quote(str(e))}", 303)
+    audit.registra(
+        db, utente, "bando", b.id, "crea", {"titolo": b.titolo, "a_mano": True, "pdf": nome}
+    )
+    db.commit()
+    if not doc.testo_estratto:
+        msg = (
+            "Bando creato, ma il PDF non ha testo leggibile (scansione): "
+            "completa titolo, date e requisiti con Modifica."
+        )
+        return RedirectResponse(f"/bandi/{b.id}?esito=errore&msg={quote(msg)}", 303)
+    background.add_task(estrai_subito, b.id)
+    date_lette = (
+        f" Scadenza letta: {chiusura:%d/%m/%Y}." if chiusura else " Scadenza non trovata nel testo."
+    )
+    msg = (
+        f"Bando creato dal PDF «{nome}».{date_lette} L'AI sta leggendo il documento per "
+        "requisiti, territorio e importi (un paio di minuti): poi controlla con Modifica."
+    )
+    return RedirectResponse(f"/bandi/{b.id}?esito=ok&msg={quote(msg)}", 303)
 
 
 @router.post("/bandi/nuovo", dependencies=CSRF)

@@ -13,6 +13,31 @@
   <p>Per le misure che le fonti automatiche non hanno (es. Resto al Sud 2.0, Transizione 5.0): il bando entra nella ricerca, nei filtri e nelle opportunità dei clienti come gli altri.</p>
 </hgroup>
 {% if errori %}<div class="messaggio errore" role="alert">{% for e in errori %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+{% set msg = request.query_params.get("msg") %}
+{% if msg %}<div class="messaggio {{ 'ok' if request.query_params.get('esito') == 'ok' else 'errore' }}" role="status">{{ msg }}</div>{% endif %}
+
+{% if not bando %}
+<form method="post" action="/bandi/nuovo/da-pdf" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <article>
+    <header><strong>Parti dal PDF del bando</strong></header>
+    <p>Per i siti che non si possono leggere in automatico (Regione Marche, Italia Domani, Ministero dell'Ambiente…): apri il bando con il tuo browser, salva il PDF e caricalo qui. Titolo e scadenza si leggono subito; l'AI completa requisiti, territorio e importi in un paio di minuti. Poi controlli e correggi.</p>
+    <label>PDF del bando *
+      <input type="file" name="file" accept="application/pdf,.pdf" required>
+    </label>
+    <div class="grid">
+      <label>Pagina ufficiale
+        <input type="url" name="link_ufficiale" placeholder="https://">
+      </label>
+      <label>Ente
+        <input type="text" name="ente" placeholder="es. Regione Marche">
+      </label>
+    </div>
+    <button type="submit">Crea il bando dal PDF</button>
+  </article>
+</form>
+<p><strong>Oppure compila tutto a mano:</strong></p>
+{% endif %}
 
 <form method="post" action="{{ '/bandi/%d/modifica' % bando.id if bando else '/bandi/nuovo' }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

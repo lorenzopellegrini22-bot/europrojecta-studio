@@ -131,6 +131,10 @@ Guida breve per il consulente. Ogni pagina ha anche le sue spiegazioni (le «i»
   entra nella ricerca e nelle opportunità dei clienti come gli altri e si chiude da solo alla
   data di chiusura. Si modifica o si elimina dalla sua scheda (etichetta «inserito dallo
   studio»).
+- **Bando dal PDF** (in cima a «Aggiungi un bando»): per i siti che non si possono leggere in
+  automatico (Regione Marche, Italia Domani, Ministero dell'Ambiente). Apri il bando con il tuo
+  browser, salva il PDF e caricalo: titolo e scadenza si leggono subito dal testo, l'AI
+  completa requisiti, territorio e importi in un paio di minuti. Poi controlla con Modifica.
 - **Revisione bandi (AI):** confermi o correggi i campi incerti; le correzioni prevalgono.
 - **PDF da caricare:** i PDF che i siti non lasciano scaricare in automatico: apri i link (il
   browser li scarica) e caricali **tutti insieme**; ognuno va da solo al bando giusto.

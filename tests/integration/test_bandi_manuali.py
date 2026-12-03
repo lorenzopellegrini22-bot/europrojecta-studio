@@ -143,3 +143,81 @@ def test_stato_aggiornato_ogni_notte(client, crea_utente, accedi, db):
     assert manuali.aggiorna_stati(db, date.today() + timedelta(days=2)) >= 1
     db.commit()
     assert db.get(Bando, bid).stato == "chiuso"
+
+
+# --- Bando dal PDF (siti che bloccano i programmi) ----------------------------------------
+
+
+def _pdf_bando(righe: list[str]) -> bytes:
+    import pymupdf
+
+    doc = pymupdf.open()
+    pagina = doc.new_page()
+    for i, riga in enumerate(righe):
+        pagina.insert_text((40, 60 + i * 14), riga, fontsize=9)
+    return doc.tobytes()
+
+
+def test_bando_creato_dal_pdf_caricato(client, crea_utente, accedi, db):
+    accedi(crea_utente())
+    token = csrf(client, "/bandi/nuovo")
+    assert "Parti dal PDF del bando" in client.get("/bandi/nuovo").text
+    codice = uuid.uuid4().hex[:6]
+    anno = date.today().year + 1
+    pdf = _pdf_bando(
+        [
+            "REGIONE MARCHE",
+            "Pagina 1",
+            f"Avviso pubblico per la concessione di contributi ai Comuni {codice}",
+            "per la riqualificazione energetica degli edifici pubblici",
+            "Art. 1 - Finalita'",
+            "La Regione sostiene gli interventi di efficientamento degli edifici comunali.",
+            "Art. 5 - Presentazione delle domande",
+            f"Le domande possono essere presentate dal 10 gennaio {anno} ed entro",
+            f"le ore 12:00 del 31 marzo {anno}, tramite la piattaforma regionale.",
+        ]
+    )
+    r = client.post(
+        "/bandi/nuovo/da-pdf",
+        data={
+            "csrf_token": token,
+            "link_ufficiale": "https://www.regione.marche.it/esempio",
+            "ente": "Regione Marche",
+        },
+        files={"file": ("avviso_comuni.pdf", pdf, "application/pdf")},
+    )
+    assert r.status_code == 303, r.text[:500]
+    assert "esito=ok" in r.headers["location"]
+    bid = int(r.headers["location"].split("/")[2].split("?")[0])
+    b = db.get(Bando, bid)
+    assert b.fonte.codice == manuali.CODICE_FONTE
+    assert b.titolo == (
+        f"Avviso pubblico per la concessione di contributi ai Comuni {codice} "
+        "per la riqualificazione energetica degli edifici pubblici"
+    )
+    assert (b.data_apertura, b.data_chiusura) == (date(anno, 1, 10), date(anno, 3, 31))
+    assert b.ente == "Regione Marche" and b.stato == "in_arrivo"
+    assert "efficientamento" in (b.descrizione or "")
+    from app.models.documenti import DocumentoBando
+
+    docs = db.scalars(select(DocumentoBando).where(DocumentoBando.bando_id == bid)).all()
+    assert [d.titolo for d in docs] == ["avviso_comuni.pdf"] and docs[0].testo_estratto
+    # il bando si modifica come gli altri inseriti a mano
+    assert client.get(f"/bandi/{bid}/modifica").status_code == 200
+
+
+def test_dal_pdf_un_file_che_non_e_un_pdf(client, crea_utente, accedi, db):
+    accedi(crea_utente())
+    token = csrf(client, "/bandi/nuovo")
+    r = client.post(
+        "/bandi/nuovo/da-pdf",
+        data={"csrf_token": token},
+        files={"file": ("bando.pdf", b"<html>non un pdf</html>", "application/pdf")},
+    )
+    assert r.status_code == 303 and "esito=errore" in r.headers["location"]
+
+
+def test_titolo_dal_pdf_senza_righe_utili_usa_il_nome_del_file():
+    assert manuali.titolo_dal_pdf("Pagina 1\n12\n", "Avviso_Sport-2027.pdf") == (
+        "Avviso Sport 2027"
+    )

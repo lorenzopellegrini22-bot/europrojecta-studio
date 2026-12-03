@@ -325,6 +325,36 @@ def esegui(db: Session, client: Any = None, oggi: date | None = None) -> str:
     return f"Estrazione: {fatte} bandi strutturati, {errori} non riusciti, {len(bandi)} in coda."
 
 
+def estrai_subito(bando_id: int) -> str:
+    """Un solo bando, appena creato (es. dal PDF caricato dal consulente): l'AI legge il testo
+    subito invece di aspettare la notte. Stesse regole del run notturno (budget, sospensione)."""
+    from app.db import get_sessionmaker
+
+    with get_sessionmaker()() as db:
+        conf, motivo = configurazione(db)
+        if conf is None:
+            return motivo
+        budget = stato_budget(db)
+        if budget["sospesa"] or budget["superato"]:
+            return "Estrazione sospesa o budget esaurito: il bando si analizza più avanti."
+        imp = conf.impostazioni
+        if imp.budget_mensile_eur and conf.modello not in (imp.prezzi or {}):
+            return "Mancano i prezzi del modello: il bando si analizza con il run notturno."
+        bando = db.get(Bando, bando_id)
+        if bando is None:
+            return "Bando non trovato."
+        import openai
+
+        client = openai.OpenAI(api_key=conf.api_key, timeout=90.0, max_retries=2)
+        try:
+            e = estrai_bando(db, bando, conf, client)
+        except ErroreEstrazione as err:
+            db.rollback()
+            log.warning("Estrazione del bando %s non riuscita: %s", bando_id, err)
+            return str(err)
+        return "ok" if e.output is not None else (e.errore or "errore")
+
+
 def _sospendi(db: Session, imp: ImpostazioniAI, oggi: date, motivo: str) -> None:
     primo_mese_dopo = date(oggi.year + (oggi.month == 12), oggi.month % 12 + 1, 1)
     imp.sospesa_fino_al = primo_mese_dopo
