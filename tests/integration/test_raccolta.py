@@ -92,6 +92,21 @@ def test_modifica_salva_la_versione_precedente(db, tmp_path):
     assert versione.raw["Titolo"] == vecchio_titolo
 
 
+def test_titolo_letto_meglio_si_aggiorna_anche_se_il_record_non_cambia(db, tmp_path):
+    """Ministero dell'Interno (04/12/2026): il titolo ripulito dal preambolo non arrivava al
+    bando già salvato, perché il contenuto della fonte era lo stesso."""
+    fonte = FonteFinta(tmp_path)
+    _esegui(db, fonte)
+    bando = next(b for b in _bandi(db, fonte) if b.id_esterno == fonte.records[0]["ID_Incentivo"])
+    bando.titolo = "Approvazione delle modalità di trasmissione dell'istanza per la prova"
+    db.commit()
+    fonte.versione = "v2"
+    run = _esegui(db, fonte)
+    assert (run.modificati, run.invariati) == (0, 50)
+    db.refresh(bando)
+    assert bando.titolo == fonte.records[0]["Titolo"]
+
+
 def test_bando_scomparso_per_due_versioni_viene_chiuso(db, tmp_path):
     fonte = FonteFinta(tmp_path)
     # un bando aperto senza data di chiusura
