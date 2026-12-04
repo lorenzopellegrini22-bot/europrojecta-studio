@@ -47,7 +47,7 @@ def test_estrazione_dei_topic(tmp_path):
         "Università/Ente di Ricerca"
     ]
     cerv = recs["ue-CERV-2026-CITIZENS-REM-HOLOCAUSTJEW"].requisiti.tipologie_soggetto
-    assert cerv == ["Ente Pubblico"]
+    assert cerv == ["Ente Pubblico", "Cooperative/Associazioni Non Profit"]
     assert (
         "Impresa"
         in recs["ue-DIGITAL-ECCC-2027-DEPLOY-CYBER-11-AI4SME"].requisiti.tipologie_soggetto
@@ -72,6 +72,20 @@ def test_scadenze_passate_e_doppioni(tmp_path):
 def test_bandi_solo_per_la_societa_civile():
     assert ue.tipologie("CERV-2026-CITIZENS-VALUES", "Call to intermediaries for civil "
                         "society organisations", "") != ["Ente Pubblico"]  # fmt: skip
+
+
+def test_bandi_per_enti_aperti_anche_al_non_profit():
+    """Provincia di Viterbo (04/12/2026): i bandi CERV sulla memoria non sono riservati agli
+    enti; il gemellaggio tra città sì."""
+    titolo = "Strengthening the remembrance of Roma victims"
+    memoria = ue.tipologie("CERV-2026-CITIZENS-REM", titolo, "")
+    assert memoria == ["Ente Pubblico", "Cooperative/Associazioni Non Profit"]
+    gemellaggio = ue.tipologie("CERV-2026-CITIZENS-TOWN-TT", "Town-Twinning", "")
+    assert gemellaggio == ["Ente Pubblico"]
+    from app.opportunita.abbinamento import _titolo_enti_ue
+
+    assert not _titolo_enti_ue(N(titolo=titolo))
+    assert _titolo_enti_ue(N(titolo="Town-Twinning"))
 
 
 def _bando(rec):

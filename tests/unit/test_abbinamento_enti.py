@@ -289,3 +289,22 @@ def test_provincia_e_bandi_europei_per_citta():
     assert ue.tipologie("ERASMUS-EDU-2027-CBHE", erasmus.titolo, "") == [
         "Università/Ente di Ricerca"
     ]
+
+
+def test_bando_per_i_comuni_non_va_alla_provincia():
+    """Provincia di Viterbo (04/12/2026): «parcheggi urbani nei Comuni del Lazio» è per i
+    comuni; il bando che esclude il Comune di Viterbo riguarda il comune, non la provincia."""
+    provincia = _comune("Viterbo", 300000)
+    provincia.ragione_sociale, provincia.forma_giuridica = "Provincia di Viterbo", None
+    comune = _comune("Viterbo", 67000)
+    parcheggi = _bando(
+        "Contributi per la realizzazione di parcheggi urbani nei Comuni del Lazio",
+        descrizione="Possono partecipare i Comuni, con esclusione dei Comuni di Roma e Viterbo.",
+    )
+    es, motivo = valuta_bando_con_motivo(provincia, parcheggi)
+    assert motivo is None and es.punteggio < PUNTEGGIO_MINIMO
+    assert any("comuni" in d for d in es.da_verificare)
+    assert valuta_bando_con_motivo(comune, parcheggi)[0] is None  # Viterbo è escluso
+    # un bando per comuni e province resta valido per la provincia
+    entrambi = _bando("Contributi ai Comuni e alle Province del Lazio per le scuole")
+    assert valuta_bando(provincia, entrambi).punteggio >= PUNTEGGIO_MINIMO

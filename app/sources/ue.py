@@ -76,6 +76,13 @@ _IMPRESE = re.compile(
 )
 _ONG = re.compile(r"\b(civil society organisations?|ngos?|intermediaries)\b", re.I)
 PROGRAMMI_ENTI = ("CERV", "LIFE", "UCPM", "AMIF", "I3")
+# Inviti davvero riservati agli enti locali; negli altri inviti per gli enti possono
+# partecipare anche le organizzazioni senza scopo di lucro (Provincia di Viterbo, 04/12/2026:
+# i bandi CERV sulla memoria e la LIFE «Energy Communities» risultavano «riservati agli enti»)
+_RISERVATI_ENTI = re.compile(
+    r"\b(town[- ]twinning|networks? of towns|municipalit\w*|local (and regional )?authorit\w*)\b",
+    re.I,
+)
 PROGRAMMI_IMPRESE = ("DIGITAL", "SMP", "EMFAF", "AGRIP", "I3", "CREA")
 
 
@@ -161,6 +168,8 @@ def tipologie(identificativo: str, titolo: str, testo: str) -> list[str]:
     programma_enti = programma in PROGRAMMI_ENTI and not solo_ong
     if programma_enti or _ENTI.search(titolo) or len(_ENTI.findall(testo)) >= 3:
         out.append("Ente Pubblico")
+        if not _RISERVATI_ENTI.search(titolo):
+            out.append("Cooperative/Associazioni Non Profit")
     if (
         programma in PROGRAMMI_IMPRESE
         or _IMPRESE.search(titolo)

@@ -195,7 +195,15 @@ def applica_record(
             bando.titolo = rec.titolo
             bando.data_apertura = rec.data_apertura
             bando.data_chiusura = rec.data_chiusura
-            if ririsolvi:
+            # anche i requisiti letti meglio (es. beneficiari dei bandi europei corretti il
+            # 04/12/2026): senza questo restavano i vecchi fino a un --forza a mano
+            from app.extraction.applica import valori_da_fonte
+
+            if (
+                ririsolvi
+                or bando.requisiti is None
+                or (bando.requisiti.valori_fonte != valori_da_fonte(rec.requisiti))
+            ):
                 scrivi_requisiti(bando, rec.requisiti)
 
         if bando.scomparso_dal_feed_il is not None:

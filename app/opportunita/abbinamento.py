@@ -56,6 +56,11 @@ TITOLO_ENTI = re.compile(
     r"\b(comuni|enti locali|enti pubblici|amministrazioni (comunali|locali|pubbliche)|"
     r"unioni (dei |di )?comuni|piccoli comuni|province)\b"
 )
+SOLO_COMUNI = re.compile(r"\b(comuni|piccoli comuni|unioni (dei |di )?comuni)\b")
+ENTI_IN_GENERE = re.compile(
+    r"\b(enti locali|enti pubblici|enti territoriali|amministrazioni|province|provincia|"
+    r"citta metropolitan\w*)\b"
+)
 TITOLO_IMPRESE = re.compile(
     r"\b(imprese|impresa|pmi|startup|start-up|aziende|professionisti|lavoratori autonomi|"
     r"commercianti|esercizi commerciali|artigian\w*|imprenditori\w*|autoimpiego|automotive|"
@@ -660,12 +665,18 @@ def _beneficiari_ente(a: Azienda, b: Bando, req: Any, e: Esito) -> None:
     if altro and not TITOLO_ENTI.search(titolo):
         e.da_verificare.append(f"Bando per {altro.group(1).upper()}: di solito non per i comuni")
         e.tetto = PUNTEGGIO_MINIMO - 5
+    # Bando per i soli comuni a una provincia (Provincia di Viterbo, 04/12/2026: «parcheggi
+    # urbani nei Comuni del Lazio» arrivava con 85 una volta tolta l'esclusione del Comune
+    # di Viterbo, che vale solo per i comuni)
+    if not e_comune(a) and SOLO_COMUNI.search(titolo) and not ENTI_IN_GENERE.search(titolo):
+        e.da_verificare.append("Bando per i comuni: di solito non per province e altri enti")
+        e.tetto = PUNTEGGIO_MINIMO - 5
     testo = testo_bando(b)
     if m := ENTI_ESCLUSI.search(testo):
         raise Escluso(f"Il bando esclude gli enti territoriali: «{m.group(0)}»")
     sede = getattr(a, "sede_legale", None)
     comune = normalizza(getattr(sede, "comune_testo", None) or "").strip()
-    m = COMUNI_ESCLUSI.search(testo) if comune else None
+    m = COMUNI_ESCLUSI.search(testo) if comune and e_comune(a) else None
     if m and re.search(rf"\b{re.escape(comune)}\b", m.group(1)):
         raise Escluso(f"Il bando esclude il Comune di {sede.comune_testo}")
     if re.search(r"\b(gestori (di|degli) impianti di risalita|piste da sci)\b", testo[:1500]):
@@ -696,6 +707,9 @@ def _beneficiari_ente(a: Azienda, b: Bando, req: Any, e: Esito) -> None:
                 e.punteggio -= 10
             elif e_europeo(b) and _titolo_enti_ue(b):
                 e.soddisfatti.append("Dal titolo: rivolto a città, quartieri o enti locali")
+                e.punteggio += 10
+            elif e_europeo(b) and _programma_enti_ue(b):
+                e.soddisfatti.append("Programma europeo che finanzia spesso gli enti locali")
                 e.punteggio += 10
             if len(tip) >= 8:
                 # aperto quasi a tutti (formazione obbligatoria, occupazione): poco specifico
@@ -1205,8 +1219,20 @@ def _titolo_enti_ue(b: Any) -> bool:
 
     # «local communities» sono le comunità, non gli enti: un bando Horizon sulla pesca
     # «for prosperous local communities» prendeva il bonus (Provincia di Viterbo, 02/12/2026)
-    titolo = re.sub(r"local communities", "", b.titolo or "", flags=re.I)
+    # «remembrance» e «citizens' engagement» aprono il bando agli enti ma non parlano di città:
+    # i bandi CERV sulla memoria dicevano «rivolto a città» (Provincia di Viterbo, 04/12/2026)
+    titolo = re.sub(
+        r"local communities|remembrance|citizens'? engagement", "", b.titolo or "", flags=re.I
+    )
     return bool(_ENTI.search(titolo))
+
+
+def _programma_enti_ue(b: Any) -> bool:
+    """CERV, LIFE, protezione civile, migrazione: programmi in cui gli enti locali sono tra i
+    beneficiari tipici (i bandi CERV sulla memoria sono aperti anche al non profit)."""
+    from app.sources.ue import PROGRAMMI_ENTI
+
+    return str((getattr(b, "raw", None) or {}).get("programma") or "").upper() in PROGRAMMI_ENTI
 
 
 def _europeo(a: Azienda, b: Any, e: Esito) -> None:
